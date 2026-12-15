@@ -72,7 +72,7 @@ class Bird(pg.sprite.Sprite):
         self.rect = self.image.get_rect()
         self.rect.center = xy
         self.speed = 10
-        # 追加機能4：状態変数と発動時間の初期化
+        # ▼ 追加機能4：状態変数と発動時間の初期化
         self.state = "normal"
         self.hyper_life = -1
 
@@ -102,8 +102,7 @@ class Bird(pg.sprite.Sprite):
         if not (sum_mv[0] == 0 and sum_mv[1] == 0):
             self.dire = tuple(sum_mv)
             self.image = self.imgs[self.dire]
-
-        # 追加機能4：無敵状態中の画像変換と時間減算
+        # ▼ 追加機能4：無敵状態中の画像変換と時間減算
         if self.state == "hyper":
             self.image = pg.transform.laplacian(self.image)
             self.hyper_life -= 1
@@ -136,11 +135,11 @@ class Bomb(pg.sprite.Sprite):
         self.rect.centery = emy.rect.centery
         self.vx, self.vy = calc_orientation(emy.rect, bird.rect)
         self.speed = 6
-        self.state = "active"  # 電磁パルスによる爆弾の状態
 
     def update(self):
         """
         爆弾を速度ベクトルself.vx, self.vyに基づき移動させる
+        引数 screen：画面Surface
         """
         self.rect.move_ip(self.speed * self.vx, self.speed * self.vy)
         if check_bound(self.rect) != (True, True):
@@ -151,15 +150,14 @@ class Beam(pg.sprite.Sprite):
     """
     ビームに関するクラス
     """
-    def __init__(self, bird: Bird, angle0: int = 0):
+    def __init__(self, bird: Bird):
         """
         ビーム画像Surfaceを生成する
-        引数1 bird：ビームを発射するこうかとん
-        引数2 angle0：追加の回転角度
+        引数 bird：ビームを発射するこうかとん
         """
         super().__init__()
         self.vx, self.vy = bird.dire
-        angle = math.degrees(math.atan2(-self.vy, self.vx)) + angle0
+        angle = math.degrees(math.atan2(-self.vy, self.vx))
         self.image = pg.transform.rotozoom(pg.image.load("fig/beam.png"), angle, 1.0)
         self.vx = math.cos(math.radians(angle))
         self.vy = -math.sin(math.radians(angle))
@@ -171,26 +169,11 @@ class Beam(pg.sprite.Sprite):
     def update(self):
         """
         ビームを速度ベクトルself.vx, self.vyに基づき移動させる
+        引数 screen：画面Surface
         """
         self.rect.move_ip(self.speed * self.vx, self.speed * self.vy)
         if check_bound(self.rect) != (True, True):
             self.kill()
-
-
-class NeoBeam:
-    """
-    追加機能6：複数方向にビームを発射するクラス
-    """
-    def __init__(self, bird: Bird, num: int):
-        self.bird = bird  # こうかとん
-        self.num = num    # ビームの本数
-
-    def gen_beams(self):
-        beams = []
-        step = 100 // (self.num - 1)
-        for angle in range(-50, 51, step):
-            beams.append(Beam(self.bird, angle))
-        return beams
 
 
 class Explosion(pg.sprite.Sprite):
@@ -212,7 +195,8 @@ class Explosion(pg.sprite.Sprite):
 
     def update(self):
         """
-        爆発時間を1減算した爆発経過時間_lifeに応じて爆発画像を切り替える
+        爆発時間を1減算した打爆発経過時間<0なら削除する
+        爆発経過時間に応じて爆発画像を切り替えることで爆発エフェクトを表現する
         """
         self.life -= 1
         self.image = self.imgs[self.life // 10 % 2]
@@ -239,57 +223,13 @@ class Enemy(pg.sprite.Sprite):
     def update(self):
         """
         敵機を速度ベクトルself.vyに基づき移動（降下）させる
+        ランダムに決めた停止位置_boundまで降下したら，_stateを停止状態に変更する
+        引数 screen：画面Surface
         """
         if self.rect.centery > self.bound:
             self.vy = 0
             self.state = "stop"
         self.rect.move_ip(self.vx, self.vy)
-
-
-class Shield(pg.sprite.Sprite):
-    """
-    追加機能5：防御壁に関するクラス
-    """
-    def __init__(self, bird: Bird, life: int):
-        super().__init__()
-        height = bird.rect.height * 2
-        img = pg.Surface((20, height), pg.SRCALPHA)
-        pg.draw.rect(img, (0, 0, 255), (0, 0, 20, height))
-
-        vx, vy = bird.dire
-        angle = math.degrees(math.atan2(-vy, vx))
-
-        self.image = pg.transform.rotozoom(img, angle, 1.0)
-        self.rect = self.image.get_rect()
-        self.rect.centerx = bird.rect.centerx + bird.rect.width * vx
-        self.rect.centery = bird.rect.centery + bird.rect.height * vy
-        self.life = life
-
-    def update(self):
-        self.life -= 1
-        if self.life < 0:
-            self.kill()
-
-
-class Life(pg.sprite.Sprite):
-    """
-    追加機能1：残機に関するクラス
-    """
-    def __init__(self):
-        super().__init__()
-        self.num = 3
-        self.image = pg.Surface((40, 40), pg.SRCALPHA)
-        points = [
-            (16 * math.sin(t / 100) ** 3 + 20,
-             -(13 * math.cos(t / 100) - 5 * math.cos(2 * t / 100) - 2 * math.cos(3 * t / 100) - math.cos(4 * t / 100)) + 20)
-            for t in range(0, 628)
-        ]
-        pg.draw.polygon(self.image, (255, 0, 0), points)
-        self.rect = self.image.get_rect(center=(WIDTH - 50, HEIGHT - 50))
-
-    def update(self, screen: pg.Surface):
-        for i in range(self.num):
-            screen.blit(self.image, (self.rect.x - i * 45, self.rect.y))
 
 
 class Score:
@@ -311,63 +251,10 @@ class Score:
         screen.blit(self.image, self.rect)
 
 
-class EMP(pg.sprite.Sprite):
-    """
-    追加機能3：電磁パルス(EMP)に関するクラス
-    """
-    def __init__(self, emys: pg.sprite.Group, bombs: pg.sprite.Group, screen: pg.Surface):
-        super().__init__()
-        self.life = 3
-        self.image = pg.Surface((WIDTH, HEIGHT))
-        pg.draw.rect(self.image, (255, 255, 0), (0, 0, WIDTH, HEIGHT))
-        self.image.set_alpha(128)
-        self.rect = self.image.get_rect()
-        screen.blit(self.image, self.rect)
-
-        for emy in emys:
-            if emy.interval == math.inf:
-                continue
-            emy.interval = math.inf
-            try:
-                emy.image = pg.transform.laplacian(emy.image)
-            except pg.error:
-                pass
-
-        for bomb in bombs:
-            if bomb.state == "inactive":
-                continue
-            bomb.speed *= 0.5
-            bomb.state = "inactive"
-
-    def update(self):
-        self.life -= 1
-        if self.life < 0:
-            self.kill()
-
-
-class Gravity(pg.sprite.Sprite):
-    """
-    追加機能2：重力場に関するクラス
-    """
-    def __init__(self, life: int):
-        super().__init__()
-        self.life = life
-        self.image = pg.Surface((WIDTH, HEIGHT))
-        pg.draw.rect(self.image, (0, 0, 0), (0, 0, WIDTH, HEIGHT))
-        self.image.set_alpha(170)
-        self.rect = self.image.get_rect()
-
-    def update(self):
-        self.life -= 1
-        if self.life < 0:
-            self.kill()
-
-
 def main():
     pg.display.set_caption("真！こうかとん無双")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
     bg_img = pg.image.load("fig/pg_bg.jpg")
-    life = Life()
     score = Score()
 
     bird = Bird(3, (900, 400))
@@ -375,9 +262,6 @@ def main():
     beams = pg.sprite.Group()
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
-    shields = pg.sprite.Group()  # 防御壁を管理するグループ
-    emps = pg.sprite.Group()     # 電磁パルスを管理するグループ
-    gravity = pg.sprite.Group()  # 重力場を管理するグループ
 
     tmr = 0
     clock = pg.time.Clock()
@@ -387,28 +271,8 @@ def main():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                if key_lst[pg.K_LSHIFT]:
-                    beams.add(NeoBeam(bird, 5).gen_beams())
-                else:
-                    beams.add(Beam(bird))
-
-            # Sキーで防御壁を発動する
-            if event.type == pg.KEYDOWN and event.key == pg.K_s:
-                if score.value > 50 and len(shields) == 0:
-                    shields.add(Shield(bird, 400))
-                    score.value -= 50
-
-            # Eキーで電磁パルスを発動する
-            if event.type == pg.KEYDOWN and event.key == pg.K_e and score.value > 20:
-                emps.add(EMP(emys, bombs, screen))
-                score.value -= 20
-
-            # Returnキーで重力場を発動する
-            if score.value > 200 and event.type == pg.KEYDOWN and event.key == pg.K_RETURN:
-                score.value -= 200
-                gravity.add(Gravity(400))
-
-            # 右Shiftキーで無敵状態を発動する
+                beams.add(Beam(bird))
+            # ▼ 追加機能4：無敵状態の発動条件（右Shift押下かつスコア100超え）
             if event.type == pg.KEYDOWN and event.key == pg.K_RSHIFT:
                 if score.value > 100:
                     bird.state = "hyper"
@@ -421,48 +285,31 @@ def main():
             emys.add(Enemy())
 
         for emy in emys:
-            if emy.state == "stop" and emy.interval != math.inf and tmr % emy.interval == 0:
+            if emy.state == "stop" and tmr % emy.interval == 0:
+                # 敵機が停止状態に入ったら，intervalに応じて爆弾投下
                 bombs.add(Bomb(emy, bird))
 
-        for emy in pg.sprite.groupcollide(emys, beams, True, True).keys():
-            exps.add(Explosion(emy, 100))
-            score.value += 10
-            bird.change_img(6, screen)
+        for emy in pg.sprite.groupcollide(emys, beams, True, True).keys():  # ビームと衝突した敵機リスト
+            exps.add(Explosion(emy, 100))  # 爆発エフェクト
+            score.value += 10  # 10点アップ
+            bird.change_img(6, screen)  # こうかとん喜びエフェクト
 
-        for bomb in pg.sprite.groupcollide(bombs, beams, True, True).keys():
-            exps.add(Explosion(bomb, 50))
-            score.value += 1
+        for bomb in pg.sprite.groupcollide(bombs, beams, True, True).keys():  # ビームと衝突した爆弾リスト
+            exps.add(Explosion(bomb, 50))  # 爆発エフェクト
+            score.value += 1  # 1点アップ
 
-        # 防御壁と爆弾の衝突判定
-        for bomb in pg.sprite.groupcollide(bombs, shields, True, False).keys():
-            exps.add(Explosion(bomb, 50))
-
-        # 重力場と敵機・爆弾の衝突判定
-        for g in pg.sprite.groupcollide(emys, gravity, True, False).keys():
-            exps.add(Explosion(g, 100))
-
-        for g2 in pg.sprite.groupcollide(bombs, gravity, True, False).keys():
-            exps.add(Explosion(g2, 50))
-
-        # こうかとんと爆弾の衝突判定（EMP・無敵状態・残機数の統合分岐）
-        for bomb in pg.sprite.spritecollide(bird, bombs, True):
-            if bomb.state == "inactive":  # EMP無効化中の爆弾
-                continue
-            elif bird.state == "hyper":   # 無敵状態中
-                exps.add(Explosion(bomb, 50))
-                score.value += 1
-            else:                         # 通常時（残機減少）
-                life.num -= 1
-                bird.change_img(8, screen)
+        # ▼ 追加機能4：無敵状態時と通常時の爆弾衝突分岐
+        for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
+            if bird.state == "hyper":  # 無敵状態時
+                exps.add(Explosion(bomb, 50))  # 爆発エフェクト
+                score.value += 1  # 1点アップ
+            else:  # 通常時
+                bird.change_img(8, screen)  # こうかとん悲しみエフェクト
                 score.update(screen)
-                life.update(screen)
                 pg.display.update()
-                if life.num <= 0:
-                    time.sleep(2)
-                    return
+                time.sleep(2)
+                return
 
-        gravity.update()
-        gravity.draw(screen)
         bird.update(key_lst, screen)
         beams.update()
         beams.draw(screen)
@@ -472,12 +319,7 @@ def main():
         bombs.draw(screen)
         exps.update()
         exps.draw(screen)
-        shields.update()
-        shields.draw(screen)
-        emps.update()
-        emps.draw(screen)
         score.update(screen)
-        life.update(screen)
         pg.display.update()
         tmr += 1
         clock.tick(50)
